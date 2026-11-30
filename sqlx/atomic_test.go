@@ -26,7 +26,11 @@ func openConcurrentKV(t *testing.T) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	})
 	if _, err := db.Exec("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT); INSERT INTO kv VALUES ('hot', '0')"); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +182,9 @@ func TestAtomicRetriesCommitConflict(t *testing.T) {
 				return err
 			}
 			if _, err := other.Exec("INSERT INTO kv VALUES ('late', 'other')"); err != nil {
-				other.Rollback()
+				if err := other.Rollback(); err != nil {
+					t.Errorf("other.Rollback: %v", err)
+				}
 				return err
 			}
 			if err := other.Commit(); err != nil {

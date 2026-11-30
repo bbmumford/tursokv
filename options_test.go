@@ -55,7 +55,9 @@ func TestOpenRefusesEncryptionKeyWithSyncURL(t *testing.T) {
 
 	db, err := Open(filepath.Join(t.TempDir(), "replica.db"), &Options{SyncURL: remote.URL, EncryptionKey: key})
 	if err == nil {
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 	}
 	if !errors.Is(err, ErrEncryptionWithSync) {
 		t.Fatalf("Open with EncryptionKey and SyncURL: err = %v, want %v", err, ErrEncryptionWithSync)
@@ -76,14 +78,20 @@ func TestOpenRefusesEncryptionKeyWithSyncURL(t *testing.T) {
 		t.Fatal(err)
 	}
 	if db, err := Open(path, nil); err == nil {
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 		t.Fatal("the file opened with EncryptionKey opened without it")
 	}
 	db, err = Open(path, &Options{EncryptionKey: key})
 	if err != nil {
 		t.Fatalf("reopen with the key: %v", err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	if got, err := db.Str().Get("secret"); err != nil || got != "kept" {
 		t.Fatalf("Get after reopen = %q, %v; want \"kept\"", got, err)
 	}
@@ -109,7 +117,9 @@ func TestOpenRefusesReadOnlyAndCiphersItCannotApply(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db, err := Open(filepath.Join(t.TempDir(), "kv.db"), &tc.opts)
 			if err == nil {
-				db.Close()
+				if err := db.Close(); err != nil {
+					t.Fatalf("db.Close: %v", err)
+				}
 			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("Open: err = %v, want %v", err, tc.want)
@@ -130,14 +140,20 @@ func TestOpenRefusesReadOnlyAndCiphersItCannotApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	if db, err := Open(path, nil); err == nil {
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 		t.Fatal("the file written under Cipher and a key opened without the key")
 	}
 	db, err = Open(path, opts)
 	if err != nil {
 		t.Fatalf("reopen with the key: %v", err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	if got, err := db.Str().Get("secret"); err != nil || got != "kept" {
 		t.Fatalf("Get after reopen = %q, %v; want \"kept\"", got, err)
 	}

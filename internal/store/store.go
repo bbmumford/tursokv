@@ -3,8 +3,9 @@
 // WHAT CONSUMES IT: New in internal/rkey, rstring, rhash, rlist, rset and
 // rzset, which take a Store, and their DB methods, which run every call that
 // writes with more than one statement, and every rkey write, through
-// Store.Atomic, directly or through Do. WHAT IT CONSUMES: *sqlx.DB, the Store
-// tursokv.Open passes to every repository.
+// Store.Atomic, directly or through Do; their reads, which defer CloseRows.
+// WHAT IT CONSUMES: *sqlx.DB, the Store tursokv.Open passes to every
+// repository.
 package store
 
 import "database/sql"
@@ -39,3 +40,9 @@ func Do[T any](s Store, op func(tx *sql.Tx) (T, error)) (T, error) {
 	}
 	return out, nil
 }
+
+// CloseRows is the deferred Close of every query's rows in the repositories.
+// database/sql closes rows itself once Next reports the end, so a normal return
+// leaves nothing to close, and an early return already carries the error that
+// stopped the read; its result is dropped.
+func CloseRows(rows *sql.Rows) { _ = rows.Close() }

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bbmumford/tursokv/internal/rkey"
+	"github.com/bbmumford/tursokv/internal/store"
 )
 
 func getKeyID(db Querier, key string) (int64, error) {
@@ -98,7 +99,7 @@ func lrange(db Querier, key string, start, stop int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var result []string
 	for rows.Next() {

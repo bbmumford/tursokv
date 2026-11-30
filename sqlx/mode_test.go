@@ -101,7 +101,11 @@ func TestOpenEstablishesWriteMode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					t.Errorf("db.Close: %v", err)
+				}
+			}()
 			if got := db.WriteMode(); got != tc.mode {
 				t.Fatalf("WriteMode = %v, want %v", got, tc.mode)
 			}
@@ -174,14 +178,20 @@ func TestEncryptedFileRunsConcurrent(t *testing.T) {
 	}
 
 	if db, err := Open(path, nil); err == nil {
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 		t.Fatal("encrypted file opened without its key")
 	}
 	db, err = Open(path, &Options{EncryptionKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	if got := rowCount(t, db); got != 1 {
 		t.Fatalf("rows after reopen = %d, want 1", got)
 	}

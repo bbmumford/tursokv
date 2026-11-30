@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bbmumford/tursokv/internal/rkey"
+	"github.com/bbmumford/tursokv/internal/store"
 )
 
 func hget(db Querier, key, field string) (string, error) {
@@ -75,7 +76,7 @@ func hgetall(db Querier, key string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	result := make(map[string]string)
 	for rows.Next() {
@@ -101,7 +102,7 @@ func hkeys(db Querier, key string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var fields []string
 	for rows.Next() {
@@ -126,7 +127,7 @@ func hvals(db Querier, key string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var values []string
 	for rows.Next() {

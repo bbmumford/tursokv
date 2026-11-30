@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/bbmumford/tursokv/internal/rkey"
+	"github.com/bbmumford/tursokv/internal/store"
 )
 
 // getOrCreateKey claims key for a write of this type (rkey.Claim): a key past
@@ -222,7 +223,7 @@ func ltrim(db Querier, key string, start, stop int) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var keepPositions []float64
 	for rows.Next() {
@@ -347,7 +348,7 @@ func lrem(db Querier, key string, count int, value string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var positions []float64
 	for rows.Next() {

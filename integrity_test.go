@@ -51,7 +51,11 @@ func TestKeyDeleteRemovesValues(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer db.Close()
+				defer func() {
+					if err := db.Close(); err != nil {
+						t.Errorf("db.Close: %v", err)
+					}
+				}()
 				writeOneOfEachType(t, db)
 				for _, table := range valueTables {
 					if countRows(t, db, table) == 0 {
@@ -87,7 +91,11 @@ func TestDefaultWriteModeIsConcurrentForFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if got := db.WriteMode(); got != tursokv.WriteModeConcurrent {
 		t.Fatalf("WriteMode = %v, want concurrent", got)
 	}
@@ -103,7 +111,11 @@ func TestDefaultWriteModeIsConcurrentForFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mem.Close()
+	defer func() {
+		if err := mem.Close(); err != nil {
+			t.Errorf("mem.Close: %v", err)
+		}
+	}()
 	if got := mem.WriteMode(); got != tursokv.WriteModeSerial {
 		t.Fatalf(":memory: WriteMode = %v, want serial", got)
 	}
@@ -142,7 +154,11 @@ func TestUpdateThenWritesSurviveReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	if n := countRows(t, db, "rstring"); n != total {
 		t.Fatalf("string values after reopen = %d, want %d", n, total)
 	}
@@ -153,7 +169,11 @@ func TestMemoryDatabaseKeepsDataPastConnectionLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if err := db.Str().Set("k", "v"); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +189,11 @@ func TestOpenDoesNotModifyOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if *opts != (tursokv.Options{}) {
 		t.Fatalf("Open modified the caller's options: %+v", *opts)
 	}
@@ -184,7 +208,11 @@ func TestUpdateIgnoringConflictKeepsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if err := db.Str().Set("hot", "0"); err != nil {
 		t.Fatal(err)
 	}

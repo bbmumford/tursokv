@@ -49,7 +49,11 @@ func TestApplySchemaOnCallersDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer opened.Close()
+	defer func() {
+		if err := opened.Close(); err != nil {
+			t.Errorf("opened.Close: %v", err)
+		}
+	}()
 	if viaOpen := schemaObjects(t, opened.DB()); !reflect.DeepEqual(viaOpen, first) {
 		t.Fatalf("Open created other objects than ApplySchema:\n Open %v\nApplySchema %v", viaOpen, first)
 	}
@@ -73,7 +77,11 @@ func openDriverDB(t *testing.T, name string) *sql.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	})
 	return db
 }
 
@@ -95,7 +103,11 @@ func schemaObjects(t *testing.T, db *sql.DB) []schemaObject {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Errorf("rows.Close: %v", err)
+		}
+	}()
 	var objs []schemaObject
 	for rows.Next() {
 		var o schemaObject

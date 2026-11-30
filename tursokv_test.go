@@ -14,14 +14,24 @@ func TestBasicStringOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// Test SET/GET
 	if err := db.Str().Set("name", "alice"); err != nil {
@@ -51,14 +61,24 @@ func TestStringIncr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// INCR on new key starts at 0
 	val, err := db.Str().Incr("counter")
@@ -102,14 +122,24 @@ func TestStringSetNX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// SETNX on new key should succeed
 	ok, err := db.Str().SetNX("lock", "holder1")
@@ -141,14 +171,24 @@ func TestKeyExpiration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// Set with expiration
 	if err := db.Str().SetEx("tempkey", "tempvalue", 100*time.Millisecond); err != nil {
@@ -176,20 +216,38 @@ func TestKeyOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// Create some keys
-	db.Str().Set("user:1", "alice")
-	db.Str().Set("user:2", "bob")
-	db.Str().Set("user:3", "charlie")
-	db.Str().Set("product:1", "widget")
+	if err := db.Str().Set("user:1", "alice"); err != nil {
+		t.Fatalf("db.Str().Set: %v", err)
+	}
+	if err := db.Str().Set("user:2", "bob"); err != nil {
+		t.Fatalf("db.Str().Set: %v", err)
+	}
+	if err := db.Str().Set("user:3", "charlie"); err != nil {
+		t.Fatalf("db.Str().Set: %v", err)
+	}
+	if err := db.Str().Set("product:1", "widget"); err != nil {
+		t.Fatalf("db.Str().Set: %v", err)
+	}
 
 	// EXISTS
 	count, err := db.Key().Exists("user:1", "user:2", "nonexistent")
@@ -230,19 +288,33 @@ func TestTransactions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// Write transaction
 	err = db.Update(func(tx *tursokv.Tx) error {
-		tx.Str().Set("tx:key1", "value1")
-		tx.Str().Set("tx:key2", "value2")
+		if err := tx.Str().Set("tx:key1", "value1"); err != nil {
+			t.Errorf("tx.Str().Set: %v", err)
+		}
+		if err := tx.Str().Set("tx:key2", "value2"); err != nil {
+			t.Errorf("tx.Str().Set: %v", err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -273,14 +345,24 @@ func TestMGetMSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// MSET
 	err = db.Str().MSet(map[string]string{
@@ -310,14 +392,24 @@ func TestAppendStrlen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
-	defer os.Remove(tmpFile.Name())
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("tmpFile.Close: %v", err)
+	}
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("os.Remove: %v", err)
+		}
+	}()
 
 	db, err := tursokv.Open(tmpFile.Name(), nil)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
 	// APPEND to new key
 	length, err := db.Str().Append("msg", "Hello")
@@ -359,9 +451,15 @@ func TestInMemory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to open in-memory db: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 
-	db.Str().Set("key", "value")
+	if err := db.Str().Set("key", "value"); err != nil {
+		t.Fatalf("db.Str().Set: %v", err)
+	}
 	val, _ := db.Str().Get("key")
 	if val != "value" {
 		t.Errorf("expected 'value', got '%s'", val)

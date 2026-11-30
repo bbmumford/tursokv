@@ -71,7 +71,11 @@ func TestKeyWritesRetryHeldRow(t *testing.T) {
 			// row it updates or deletes (Persist matches only a row that
 			// expires) and writes it while the holder has it written.
 			release := holdKeyRow(t, db)
-			defer release()
+			defer func() {
+				if err := release(); err != nil {
+					t.Errorf("release: %v", err)
+				}
+			}()
 			runs.Store(0)
 			released := make(chan error, 1)
 			go func() {
@@ -113,7 +117,11 @@ func TestKeyWriteConflictPastBudgetKeepsKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := holdKeyRow(t, db)
-	defer release()
+	defer func() {
+		if err := release(); err != nil {
+			t.Errorf("release: %v", err)
+		}
+	}()
 	runs.Store(0)
 	n, err := db.Key().Delete("k")
 	if !isConflict(err) || n != 0 {

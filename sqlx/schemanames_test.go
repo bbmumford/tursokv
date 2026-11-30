@@ -49,7 +49,11 @@ func tableColumns(t *testing.T, db *sql.DB, table string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Errorf("rows.Close: %v", err)
+		}
+	}()
 	cols, err := rows.Columns()
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bbmumford/tursokv/internal/rkey"
+	"github.com/bbmumford/tursokv/internal/store"
 )
 
 func getKeyID(db Querier, key string) (int64, error) {
@@ -49,7 +50,7 @@ func smembers(db Querier, key string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var members []string
 	for rows.Next() {
@@ -102,7 +103,7 @@ func srandmembers(db Querier, key string, count int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var members []string
 	for rows.Next() {

@@ -19,7 +19,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("close: %v", err)
+		}
+	}()
 
 	// String operations
 	stringExample(db)
@@ -44,20 +48,26 @@ func stringExample(db *tursokv.DB) {
 	fmt.Println("=== String Operations ===")
 
 	// Basic set/get
-	db.Str().Set("name", "alice")
+	if err := db.Str().Set("name", "alice"); err != nil {
+		log.Fatal(err)
+	}
 	name, _ := db.Str().Get("name")
 	fmt.Printf("name: %s\n", name)
 
 	// Increment
-	db.Str().Set("counter", "0")
+	if err := db.Str().Set("counter", "0"); err != nil {
+		log.Fatal(err)
+	}
 	count, _ := db.Str().Incr("counter")
 	fmt.Printf("counter after incr: %d\n", count)
 
 	// Multiple keys
-	db.Str().MSet(map[string]string{
+	if err := db.Str().MSet(map[string]string{
 		"key1": "value1",
 		"key2": "value2",
-	})
+	}); err != nil {
+		log.Fatal(err)
+	}
 	values, _ := db.Str().MGet("key1", "key2")
 	fmt.Printf("mget: %v\n", values)
 
@@ -68,9 +78,15 @@ func hashExample(db *tursokv.DB) {
 	fmt.Println("=== Hash Operations ===")
 
 	// Set hash fields
-	db.Hash().Set("user:1", "name", "Alice")
-	db.Hash().Set("user:1", "email", "alice@example.com")
-	db.Hash().Set("user:1", "age", "30")
+	if _, err := db.Hash().Set("user:1", "name", "Alice"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := db.Hash().Set("user:1", "email", "alice@example.com"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := db.Hash().Set("user:1", "age", "30"); err != nil {
+		log.Fatal(err)
+	}
 
 	// Get single field
 	name, _ := db.Hash().Get("user:1", "name")
@@ -91,8 +107,12 @@ func listExample(db *tursokv.DB) {
 	fmt.Println("=== List Operations ===")
 
 	// Push items
-	db.List().RPush("queue", "item1", "item2", "item3")
-	db.List().LPush("queue", "item0")
+	if _, err := db.List().RPush("queue", "item1", "item2", "item3"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := db.List().LPush("queue", "item0"); err != nil {
+		log.Fatal(err)
+	}
 
 	// Get range
 	items, _ := db.List().LRange("queue", 0, -1)
@@ -114,8 +134,12 @@ func setExample(db *tursokv.DB) {
 	fmt.Println("=== Set Operations ===")
 
 	// Add members
-	db.Set().Add("tags", "golang", "redis", "database")
-	db.Set().Add("tags2", "golang", "python", "rust")
+	if _, err := db.Set().Add("tags", "golang", "redis", "database"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := db.Set().Add("tags2", "golang", "python", "rust"); err != nil {
+		log.Fatal(err)
+	}
 
 	// Get all members
 	members, _ := db.Set().Members("tags")
@@ -142,11 +166,13 @@ func zsetExample(db *tursokv.DB) {
 	fmt.Println("=== Sorted Set Operations ===")
 
 	// Add members with scores
-	db.ZSet().Add("leaderboard",
+	if _, err := db.ZSet().Add("leaderboard",
 		rzset.ScoreMember{Member: "alice", Score: 100},
 		rzset.ScoreMember{Member: "bob", Score: 85},
 		rzset.ScoreMember{Member: "charlie", Score: 92},
-	)
+	); err != nil {
+		log.Fatal(err)
+	}
 
 	// Get top scores (highest first)
 	top, _ := db.ZSet().RevRangeWithScores("leaderboard", 0, 2)
@@ -171,9 +197,14 @@ func transactionExample(db *tursokv.DB) {
 
 	// Atomic transaction
 	err := db.Update(func(tx *tursokv.Tx) error {
-		// All operations succeed or fail together
-		tx.Str().Set("tx:key1", "value1")
-		tx.Str().Set("tx:key2", "value2")
+		// All operations succeed or fail together: returning an error
+		// rolls back every write made through tx.
+		if err := tx.Str().Set("tx:key1", "value1"); err != nil {
+			return err
+		}
+		if err := tx.Str().Set("tx:key2", "value2"); err != nil {
+			return err
+		}
 
 		// Read within transaction sees uncommitted changes
 		v1, _ := tx.Str().Get("tx:key1")
@@ -189,10 +220,12 @@ func transactionExample(db *tursokv.DB) {
 	}
 
 	// Read-only transaction
-	db.View(func(tx *tursokv.Tx) error {
+	if err := db.View(func(tx *tursokv.Tx) error {
 		v1, _ := tx.Str().Get("tx:key1")
 		v2, _ := tx.Str().Get("tx:key2")
 		fmt.Printf("after commit - key1: %s, key2: %s\n", v1, v2)
 		return nil
-	})
+	}); err != nil {
+		log.Printf("read-only transaction failed: %v", err)
+	}
 }

@@ -28,7 +28,11 @@ func TestEngineStartsConnectionsWithForeignKeysOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer raw.Close()
+	defer func() {
+		if err := raw.Close(); err != nil {
+			t.Errorf("raw.Close: %v", err)
+		}
+	}()
 	if _, err := raw.Exec(fkSchema); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +58,11 @@ func TestForeignKeysOnEveryConnection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					t.Errorf("db.Close: %v", err)
+				}
+			}()
 			if _, err := db.Exec(fkSchema); err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +78,9 @@ func TestForeignKeysOnEveryConnection(t *testing.T) {
 			}
 			for i, c := range conns {
 				requireForeignKeysEnforced(t, ctx, c, fmt.Sprintf("connection %d", i))
-				c.Close()
+				if err := c.Close(); err != nil {
+					t.Fatalf("c.Close: %v", err)
+				}
 			}
 			if got := db.DB().Stats().OpenConnections; got != n {
 				t.Fatalf("OpenConnections = %d, want %d distinct connections checked", got, n)
@@ -104,7 +114,11 @@ func TestConcurrentTransactionsOverlap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if _, err := db.Exec("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +175,11 @@ func TestUpdateNeverFallsBackToPlainTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	var mode string
 	if err := db.QueryRow("PRAGMA journal_mode=wal").Scan(&mode); err != nil || mode != "wal" {
 		t.Fatalf("switch to wal: mode=%q err=%v", mode, err)
@@ -214,7 +232,11 @@ func TestWritesAfterUpdateSurviveReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	var n int
 	if err := db.QueryRow("SELECT COUNT(*) FROM rkey").Scan(&n); err != nil {
 		t.Fatal(err)
@@ -247,7 +269,9 @@ func TestOpenRefusesOptionsItCannotApply(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "never-created")
 			db, err := Open(filepath.Join(dir, "kv.db"), &tc.opts)
 			if err == nil {
-				db.Close()
+				if err := db.Close(); err != nil {
+					t.Fatalf("db.Close: %v", err)
+				}
 			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("Open: err = %v, want %v", err, tc.want)
@@ -271,14 +295,20 @@ func TestOpenRefusesOptionsItCannotApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	if plain, err := Open(path, nil); err == nil {
-		plain.Close()
+		if err := plain.Close(); err != nil {
+			t.Fatalf("plain.Close: %v", err)
+		}
 		t.Fatal("the file written under Cipher and a key opened without the key")
 	}
 	db, err = Open(path, opts)
 	if err != nil {
 		t.Fatalf("reopen with the key: %v", err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	var n int
 	if err := db.QueryRow("SELECT COUNT(*) FROM rkey WHERE key = 'kept'").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("rows after reopen = %d, %v; want 1", n, err)
@@ -353,7 +383,9 @@ func TestConflictKeepsNothingAndFreesConnection(t *testing.T) {
 		conns = append(conns, c)
 	}
 	for _, c := range conns {
-		c.Close()
+		if err := c.Close(); err != nil {
+			t.Fatalf("c.Close: %v", err)
+		}
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -363,7 +395,11 @@ func TestConflictKeepsNothingAndFreesConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}(db.Close)
 	var v string
 	if err := db.QueryRow("SELECT v FROM kv WHERE k = 'hot'").Scan(&v); err != nil || v != "first" {
 		t.Fatalf("hot = %q (err %v), want the first Update's value", v, err)
@@ -386,7 +422,11 @@ func TestMemoryDatabaseOutlivesConnectionLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if _, err := db.Exec("INSERT INTO rkey (key, type) VALUES ('k', 1)"); err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +448,11 @@ func TestParallelAutocommitWritesOnConcurrentPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	if _, err := db.Exec("CREATE TABLE counter (k TEXT PRIMARY KEY, n INTEGER)"); err != nil {
 		t.Fatal(err)
 	}

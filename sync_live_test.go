@@ -61,7 +61,11 @@ func TestSyncConditionsLive(t *testing.T) {
 		if err != nil {
 			t.Fatalf("open replica %s: %v", name, err)
 		}
-		t.Cleanup(func() { db.Close() })
+		t.Cleanup(func() {
+			if err := db.Close(); err != nil {
+				t.Errorf("db.Close: %v", err)
+			}
+		})
 		return db
 	}
 	syncOK := func(name string, db *tursokv.DB) {

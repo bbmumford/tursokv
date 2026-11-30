@@ -46,7 +46,11 @@ func wrappedLocalPool(t *testing.T) (*sql.DB, *sql.DB, *countingConnector) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { outer.Close() })
+	t.Cleanup(func() {
+		if err := outer.Close(); err != nil {
+			t.Errorf("outer.Close: %v", err)
+		}
+	})
 	return outer, inner, counter
 }
 
@@ -57,7 +61,11 @@ func TestSQLConnectorProvesForeignKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Errorf("c.Close: %v", err)
+		}
+	}()
 	requireForeignKeysEnforced(t, ctx, c, "wrapped connection")
 }
 
@@ -81,7 +89,11 @@ func TestSQLConnectorReprovesAfterDiscard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func(check func() error) {
+		if err := check(); err != nil {
+			t.Errorf("c.Close: %v", err)
+		}
+	}(c.Close)
 	if got := counter.opens.Load(); got != before+1 {
 		t.Fatalf("physical opens = %d after discard, want %d: the wrapped connection was reused", got, before+1)
 	}
@@ -128,7 +140,9 @@ func TestSQLConnectorRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stmt.Close()
+	if err := stmt.Close(); err != nil {
+		t.Fatalf("stmt.Close: %v", err)
+	}
 
 	tx, err := outer.Begin()
 	if err != nil {

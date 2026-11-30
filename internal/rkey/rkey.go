@@ -368,7 +368,7 @@ func keys(db Querier, pattern string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var result []string
 	for rows.Next() {

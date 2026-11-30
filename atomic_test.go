@@ -21,7 +21,11 @@ func openCounted(t *testing.T, mode tursokv.WriteMode) (*tursokv.DB, *atomic.Int
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	})
 	return db, tursokv.CountAtomicRuns(db)
 }
 
@@ -126,7 +130,11 @@ func TestConflictPastBudgetKeepsNothing(t *testing.T) {
 		// The holder writes only the rstring row; SetEx writes the rkey row
 		// first, which does not conflict, then the rstring row, which does.
 		release := holdUpdate(t, db, func(tx *tursokv.Tx) error { return tx.Str().Set("k", "held") })
-		defer release()
+		defer func() {
+			if err := release(); err != nil {
+				t.Errorf("release: %v", err)
+			}
+		}()
 		runs.Store(0)
 		err = db.Str().SetEx("k", "new", time.Hour)
 		if !isConflict(err) {
@@ -165,7 +173,11 @@ func TestConflictPastBudgetKeepsNothing(t *testing.T) {
 			_, err := tx.Key().Expire("dst", time.Hour)
 			return err
 		})
-		defer release()
+		defer func() {
+			if err := release(); err != nil {
+				t.Errorf("release: %v", err)
+			}
+		}()
 		moved, err := db.Set().Move("src", "dst", "m")
 		if !isConflict(err) || moved {
 			t.Fatalf("Move against a held key = %v, %v; want false and a write-write conflict", moved, err)
@@ -195,7 +207,11 @@ func TestConflictWithinBudgetSucceeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := holdUpdate(t, db, func(tx *tursokv.Tx) error { return tx.Str().Set("k", "held") })
-	defer release()
+	defer func() {
+		if err := release(); err != nil {
+			t.Errorf("release: %v", err)
+		}
+	}()
 	runs.Store(0)
 	released := make(chan error, 1)
 	go func() {

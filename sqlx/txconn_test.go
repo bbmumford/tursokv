@@ -347,12 +347,18 @@ func TestUpdateKeepsNothingAfterEngineEndsTransaction(t *testing.T) {
 		if n := count(t, db, "after"); n != 0 {
 			t.Fatalf("the statement after the conflict was committed (%d rows)", n)
 		}
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 		db, err = Open(path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer db.Close()
+		defer func(check func() error) {
+			if err := check(); err != nil {
+				t.Errorf("db.Close: %v", err)
+			}
+		}(db.Close)
 		if n := count(t, db, "after"); n != 0 {
 			t.Fatalf("after reopen, the statement after the conflict was kept (%d rows)", n)
 		}
@@ -360,7 +366,11 @@ func TestUpdateKeepsNothingAfterEngineEndsTransaction(t *testing.T) {
 
 	t.Run("conflict through Query rows, then a prepared statement", func(t *testing.T) {
 		db, _ := openKV(t, WriteModeConcurrent)
-		defer db.Close()
+		defer func() {
+			if err := db.Close(); err != nil {
+				t.Errorf("db.Close: %v", err)
+			}
+		}()
 		release := holdHotRow(t, db)
 		var rowsErr, stmtErr error
 		err := db.Update(func(tx *sql.Tx) error {
@@ -368,7 +378,11 @@ func TestUpdateKeepsNothingAfterEngineEndsTransaction(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			defer stmt.Close()
+			defer func() {
+				if err := stmt.Close(); err != nil {
+					t.Errorf("stmt.Close: %v", err)
+				}
+			}()
 			rows, err := tx.Query("UPDATE kv SET v = 'second' WHERE k = 'hot' RETURNING v")
 			if err != nil {
 				return err
@@ -378,7 +392,9 @@ func TestUpdateKeepsNothingAfterEngineEndsTransaction(t *testing.T) {
 				_ = rows.Scan(&v)
 			}
 			rowsErr = rows.Err()
-			rows.Close()
+			if err := rows.Close(); err != nil {
+				t.Errorf("rows.Close: %v", err)
+			}
 			_, stmtErr = stmt.Exec("via-stmt")
 			return nil
 		})
@@ -404,12 +420,20 @@ func TestUpdateKeepsNothingAfterEngineEndsTransaction(t *testing.T) {
 	}{
 		{"concurrent", func(t *testing.T) *DB {
 			db, _ := openKV(t, WriteModeConcurrent)
-			t.Cleanup(func() { db.Close() })
+			t.Cleanup(func() {
+				if err := db.Close(); err != nil {
+					t.Errorf("db.Close: %v", err)
+				}
+			})
 			return db
 		}},
 		{"serial", func(t *testing.T) *DB {
 			db, _ := openKV(t, WriteModeSerial)
-			t.Cleanup(func() { db.Close() })
+			t.Cleanup(func() {
+				if err := db.Close(); err != nil {
+					t.Errorf("db.Close: %v", err)
+				}
+			})
 			return db
 		}},
 		{"synced replica", func(t *testing.T) *DB {

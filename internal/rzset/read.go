@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bbmumford/tursokv/internal/rkey"
+	"github.com/bbmumford/tursokv/internal/store"
 )
 
 func getKeyID(db Querier, key string) (int64, error) {
@@ -181,7 +182,7 @@ func zrangeWithScores(db Querier, key string, start, stop int) ([]ScoreMember, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var result []ScoreMember
 	for rows.Next() {
@@ -250,7 +251,7 @@ func zrevrangeWithScores(db Querier, key string, start, stop int) ([]ScoreMember
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var result []ScoreMember
 	for rows.Next() {
@@ -296,7 +297,7 @@ func zrangebyscore(db Querier, key string, min, max float64, count, offset int) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer store.CloseRows(rows)
 
 	var result []string
 	for rows.Next() {

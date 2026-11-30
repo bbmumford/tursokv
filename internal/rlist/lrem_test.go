@@ -52,7 +52,11 @@ func TestLRem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	lists := New(db, rkey.New(db))
 
 	var start []string

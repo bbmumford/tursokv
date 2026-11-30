@@ -221,12 +221,14 @@ func openOn(ctx context.Context, base driver.Connector, engine syncer, mode Writ
 	if err != nil {
 		return nil, fmt.Errorf("open pool: %w", err)
 	}
+	// A failed step closes the pool it opened; the step's error is what the
+	// caller acts on, so the close's result is dropped.
 	if err := establishJournal(ctx, pool, journal); err != nil {
-		pool.Close()
+		_ = pool.Close()
 		return nil, err
 	}
 	if err := ApplySchema(ctx, pool); err != nil {
-		pool.Close()
+		_ = pool.Close()
 		return nil, err
 	}
 	return &DB{db: pool, sync: engine, mode: mode}, nil
@@ -336,12 +338,17 @@ func (db *DB) Update(fn func(tx *sql.Tx) error) error {
 	return db.inTx(fn, nil)
 }
 
+// rollbackUnlessCommitted is inTx's deferred Rollback. After Commit it returns
+// sql.ErrTxDone, and an early return already carries the error that stopped the
+// transaction; its result is dropped.
+func rollbackUnlessCommitted(tx *sql.Tx) { _ = tx.Rollback() }
+
 func (db *DB) inTx(fn func(tx *sql.Tx) error, opts *sql.TxOptions) error {
 	tx, err := db.db.BeginTx(context.Background(), opts)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer rollbackUnlessCommitted(tx)
 
 	if err := fn(tx); err != nil {
 		return err
