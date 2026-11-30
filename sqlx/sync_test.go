@@ -156,7 +156,11 @@ func TestSyncCallsAreNoopsWithoutRemote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	}()
 	ctx := context.Background()
 	if err := db.Sync(ctx); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -180,10 +184,16 @@ type pathRecorder struct {
 }
 
 func (p *pathRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	p.mu.Lock()
-	p.paths = append(p.paths, r.Method+" "+r.URL.Path)
-	p.mu.Unlock()
+	p.add(r)
 	http.Error(w, "refused by test", http.StatusServiceUnavailable)
+}
+
+// add records r and returns how many requests the remote has recorded.
+func (p *pathRecorder) add(r *http.Request) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.paths = append(p.paths, r.Method+" "+r.URL.Path)
+	return len(p.paths)
 }
 
 func (p *pathRecorder) snapshot() []string {
@@ -200,7 +210,11 @@ func openOfflineReplica(t *testing.T, opts *Options) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("db.Close: %v", err)
+		}
+	})
 	return db
 }
 
@@ -231,7 +245,9 @@ func TestSyncedReplicaEnforcesForeignKeys(t *testing.T) {
 	if err := c.QueryRowContext(ctx, "PRAGMA journal_mode=mvcc").Scan(&mode); err == nil && mode == "mvcc" {
 		t.Fatal("the replica accepted the MVCC journal mode; WriteModeConcurrent would not need refusing")
 	}
-	c.Close()
+	if err := c.Close(); err != nil {
+		t.Fatalf("c.Close: %v", err)
+	}
 
 	if err := db.Update(func(tx *sql.Tx) error {
 		_, err := tx.Exec("INSERT INTO rkey (key, type) VALUES ('k', 1); INSERT INTO rstring (keyId, value) VALUES (last_insert_rowid(), 'v')")
@@ -319,7 +335,11 @@ func TestSyncedReplicaReprovesAfterReconnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Errorf("c.Close: %v", err)
+		}
+	}()
 	requireForeignKeysEnforced(t, ctx, c, "reconnected replica connection")
 	var n int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM rkey WHERE key = 'kept'").Scan(&n); err != nil || n != 1 {
@@ -331,11 +351,33 @@ func TestSyncedReplicaReprovesAfterReconnect(t *testing.T) {
 // against a remote that refuses every request. With a SyncInterval the one
 // background loop pushes, reports each failure and stops at Close; without one,
 // nothing reaches the remote.
+//
+// The remote answers the loop's first three requests at once and holds the
+// fourth until the client gives it up or the test lets it go, and Close is
+// called only once that request is held, so every request the loop sent before
+// Close is already recorded when Close returns. A request recorded after Close
+// returned is then one the loop started after Close; without the hold, the
+// request of the round Close cancels can reach the remote's handler after Close
+// has returned.
 func TestSyncedReplicaBackgroundLoop(t *testing.T) {
 	t.Run("interval set", func(t *testing.T) {
 		rec := &pathRecorder{}
-		remote := httptest.NewServer(rec)
+		held := make(chan struct{})
+		release := make(chan struct{})
+		var holdOnce, releaseOnce sync.Once
+		releaseHeld := func() { releaseOnce.Do(func() { close(release) }) }
+		remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if rec.add(r) > 3 {
+				holdOnce.Do(func() { close(held) })
+				select {
+				case <-r.Context().Done():
+				case <-release:
+				}
+			}
+			http.Error(w, "refused by test", http.StatusServiceUnavailable)
+		}))
 		defer remote.Close()
+		defer releaseHeld()
 		reports := make(chan error, 256)
 		db, err := open(filepath.Join(t.TempDir(), "loop.db"), &Options{
 			SyncURL:      remote.URL,
@@ -348,15 +390,17 @@ func TestSyncedReplicaBackgroundLoop(t *testing.T) {
 		if _, err := db.Exec("INSERT INTO rkey (key, type) VALUES ('queued', 1)"); err != nil {
 			t.Fatal(err)
 		}
-		deadline := time.Now().Add(5 * time.Second)
-		for len(reports) < 3 && time.Now().Before(deadline) {
-			time.Sleep(5 * time.Millisecond)
+		select {
+		case <-held:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the loop's fourth request never reached the remote; %d failures reported", len(reports))
 		}
 		if err := db.Close(); err != nil {
 			t.Fatal(err)
 		}
 		closed := rec.snapshot()
-		time.Sleep(30 * time.Millisecond)
+		releaseHeld()
+		time.Sleep(50 * time.Millisecond)
 		if after := rec.snapshot(); len(after) != len(closed) {
 			t.Fatalf("requests after Close: %v", after[len(closed):])
 		}
@@ -403,7 +447,9 @@ func TestOpenRefusesEncryptionKeyWithSyncURL(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "never-created")
 	db, err := Open(filepath.Join(dir, "replica.db"), &Options{SyncURL: remote.URL, EncryptionKey: key})
 	if err == nil {
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatalf("db.Close: %v", err)
+		}
 	}
 	if !errors.Is(err, ErrEncryptionWithSync) {
 		t.Fatalf("Open with EncryptionKey and SyncURL: err = %v, want %v", err, ErrEncryptionWithSync)
@@ -420,5 +466,7 @@ func TestOpenRefusesEncryptionKeyWithSyncURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open with EncryptionKey alone: %v", err)
 	}
-	local.Close()
+	if err := local.Close(); err != nil {
+		t.Fatalf("local.Close: %v", err)
+	}
 }
